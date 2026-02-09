@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Φιδάκι Καλών Συνηθειών — Classroom Projector Edition</title>
+
+<style>
+  :root{
+    --cell: min(94px, 7.2vw);
+    --gap: 3px;
+    --boardCols: 9;
+    --boardRows: 11;
+  }
+  *{ box-sizing: border-box; }
+
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    background: radial-gradient(circle at 20% 10%, #e8fbff 0%, #fff7df 45%, #ffeef6 100%);
+    color:#1c1c1c;
+    text-align:center;
+  }
+  h1{ margin: 10px 10px 6px; font-size: 28px; }
+
+  .wrap{
+    max-width: 98vw;
+    margin: 0 auto;
+    padding: 0 10px 14px;
+  }
+
+  /* ===== Layout ===== */
+  #layout{
+    display:grid;
+    grid-template-columns: 78% 22%;
+    gap: 12px;
+    align-items: start;
+    margin-top: 8px;
+  }
+  #mainArea{ display:flex; justify-content:center; align-items:flex-start; }
+  #sidePanel{ display:flex; flex-direction:column; gap: 12px; }
+
+  /* ===== Cards / UI ===== */
+  .card{
+    background: rgba(255,255,255,0.82);
+    border: 1px solid rgba(0,0,0,0.08);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+    border-radius: 18px;
+    padding: 12px;
+    backdrop-filter: blur(6px);
+  }
+  .card h2{ margin: 0 0 10px; font-size: 16px; opacity:.85; }
+
+  .setupGrid{
+    display:grid;
+    grid-template-columns: 1fr 40px auto; /* compact color picker */
+    gap:10px;
+    align-items:center;
+  }
+  input[type="text"]{
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(0,0,0,0.15);
+    font-size: 15px;
+    outline:none;
+    background: rgba(255,255,255,0.95);
+  }
+  input[type="color"]{
+    width: 40px;
+    height: 40px;
+    border: 0;
+    padding: 0;
+    border-radius: 12px;
+    cursor: pointer;
+    background: transparent;
+  }
+
+  .btn{
+    padding: 11px 14px;
+    border: 0;
+    border-radius: 14px;
+    cursor:pointer;
+    font-weight: 700;
+    font-size: 14px;
+    box-shadow: 0 6px 0 rgba(0,0,0,0.15);
+    transform: translateY(0);
+    transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+    user-select:none;
+    white-space: nowrap;
+  }
+  .btn:active{ transform: translateY(2px); box-shadow: 0 4px 0 rgba(0,0,0,0.15); }
+  .btn.primary{ background: #ffd23f; }
+  .btn.secondary{ background: #e7f0ff; }
+  .btn.danger{ background:#ffd7d7; }
+  .btn:disabled{ opacity:.55; cursor:not-allowed; filter: grayscale(30%); }
+
+  .playersList{
+    list-style:none;
+    padding: 0;
+    margin: 0;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    text-align:left;
+  }
+  .playersList li{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(0,0,0,0.10);
+    background: rgba(255,255,255,0.92);
+  }
+  .playersList li.active{
+    outline: 3px solid rgba(255,210,63,0.95);
+    box-shadow: 0 0 0 6px rgba(255,210,63,0.25);
+    transform: translateY(-1px);
+  }
+  .pLeft{ display:flex; align-items:center; gap:10px; }
+  .swatch{
+    width: 18px; height: 18px; border-radius: 999px;
+    border: 2px solid rgba(0,0,0,0.12);
+  }
+  .pName{ font-weight: 800; }
+  .pPos{ font-size: 12px; opacity:.8; }
+
+  .controls{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .dice{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
+    background: white;
+    border: 2px solid rgba(0,0,0,0.12);
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,0.05);
+    font-size: 24px;
+    font-weight: 900;
+    user-select:none;
+  }
+  .dice.rolling{ animation: wobble .55s ease; }
+  @keyframes wobble{
+    0%{ transform: rotate(0deg) scale(1); }
+    25%{ transform: rotate(12deg) scale(1.06); }
+    55%{ transform: rotate(-14deg) scale(1.08); }
+    100%{ transform: rotate(0deg) scale(1); }
+  }
+  .turnBanner{
+    font-weight: 900;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.88);
+    border: 1px solid rgba(0,0,0,0.10);
+  }
+
+  /* ===== Board ===== */
+  #boardContainer{
+    position: relative;
+    width: calc(var(--boardCols)*var(--cell) + (var(--boardCols)-1)*var(--gap));
+    margin: 0;
+  }
+
+  /* ΧΩΡΟΣ ΑΝΑΜΟΝΗΣ: “στην άκρη” δίπλα στο ταμπλό */
+  #waitingArea{
+    position:absolute;
+    left: calc(-1 * (140px + 10px));
+    top: 0;
+    width: 140px;
+    background: rgba(255,255,255,0.86);
+    border: 1px solid rgba(0,0,0,0.10);
+    border-radius: 18px;
+    box-shadow: 0 14px 30px rgba(0,0,0,0.10);
+    padding: 10px;
+    text-align:left;
+  }
+  #waitingArea .title{
+    font-weight: 900;
+    font-size: 13px;
+    margin-bottom: 8px;
+    opacity: .85;
+  }
+  #waitingTokens{
+    display:flex;
+    flex-direction:column;
+    gap: 8px;
+  }
+  .benchItem{
+    display:flex;
+    align-items:center;
+    gap: 8px;
+    padding: 8px 8px;
+    border-radius: 14px;
+    border: 1px dashed rgba(0,0,0,0.18);
+    background: rgba(255,255,255,0.75);
+  }
+  .benchDot{
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 2px solid rgba(0,0,0,0.14);
+    box-shadow: 0 6px 10px rgba(0,0,0,0.10);
+    flex: 0 0 auto;
+  }
+  .benchName{
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .benchNote{
+    font-size: 11px;
+    opacity: .75;
+  }
+
+  #board{
+    position: relative;
+    z-index: 1;
+    display:grid;
+    grid-template-columns: repeat(var(--boardCols), var(--cell));
+    grid-template-rows: repeat(var(--boardRows), var(--cell));
+    gap: var(--gap);
+    background: rgba(0,0,0,0.06);
+    padding: var(--gap);
+    border-radius: 22px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.10);
+  }
+
+  .cell{
+    position:relative;
+    background: linear-gradient(#ffffff, #f8fbff);
+    border-radius: 14px;
+    border: 1px solid rgba(0,0,0,0.10);
+    overflow:hidden;
+  }
+  .cell .num{
+    position:absolute;
+    top:6px; right:8px;
+    font-size: 12px;
+    font-weight: 900;
+    opacity: .78;
+  }
+  .cell.ladder{ background: linear-gradient(#e8ffe8, #f7fff7); }
+  .cell.snake{ background: linear-gradient(#ffe9e9, #fff7f7); }
+
+  /* 99 ως στόχος */
+  .cell.goal{
+    background: radial-gradient(circle at 30% 30%, #fff1b0 0%, #ffe28a 45%, #ffffff 100%);
+    border: 3px solid rgba(255, 183, 0, 0.85);
+    box-shadow: 0 0 0 6px rgba(255, 183, 0, 0.20), 0 16px 26px rgba(0,0,0,0.12);
+    animation: goalPulse 1.25s ease-in-out infinite;
+  }
+/* Full-cell badge στο 99 */
+.cell.goal::after{
+  content: "🏁 ΤΕΡΜΑ";
+  position: absolute;
+  inset: 0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+
+  font-size: 22px;
+  font-weight: 1000;
+  letter-spacing: 0.6px;
+
+  /* ημιδιαφανές overlay για να “γράφει” πάνω από το background */
+  background: rgba(255, 255, 255, 0.68);
+  color: #111827;
+
+  /* cartoon look */
+  border-radius: 14px;
+  text-shadow: 0 2px 0 rgba(255,255,255,0.65);
+  pointer-events: none;
+}
+
+/* πιο δυνατό/καθαρό στο projector */
+body.projector .cell.goal::after{
+  background: rgba(15, 23, 42, 0.45);
+  color: #ffffff;
+  text-shadow: 0 2px 0 rgba(0,0,0,0.55);
+}
+  @keyframes goalPulse{
+    0%,100%{ filter: brightness(1); }
+    50%{ filter: brightness(1.07); }
+  }
+  .cell.goal .num{
+    font-size: 14px;
+    opacity: 1;
+  }
+
+  .tokens{
+    position:absolute;
+    left: 6px;
+    bottom: 6px;
+    display:flex;
+    gap:4px;
+    flex-wrap:wrap;
+    max-width: calc(100% - 12px);
+  }
+  .token{
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 2px solid rgba(0,0,0,0.14);
+    box-shadow: 0 6px 10px rgba(0,0,0,0.12);
+  }
+
+  /* ===== SVG overlay ===== */
+  #overlay{
+    position:absolute;
+    inset: var(--gap);
+    z-index: 5;
+    pointer-events:none;
+  }
+  .ladder-rail{ stroke: #c6842c; stroke-width: 8; stroke-linecap: round; }
+  .ladder-rung{ stroke: #ffcf6e; stroke-width: 6; stroke-linecap: round; }
+  .ladder-shadow{ stroke: rgba(0,0,0,0.15); stroke-width: 10; stroke-linecap: round; filter: blur(0.6px); }
+
+  .snake-body{
+    fill:none;
+    stroke: #ff4d6d;
+    stroke-width: 14;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,0.20));
+  }
+  .snake-belly{
+    fill:none;
+    stroke: #ffd1da;
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: .95;
+  }
+  .snake-eye{ fill: #1a1a1a; }
+  .snake-head{ fill: #ff4d6d; stroke: rgba(0,0,0,0.18); stroke-width: 2; }
+  .snake-tongue{ stroke: #7b0022; stroke-width: 3; stroke-linecap: round; }
+
+  .draw{
+    stroke-dasharray: var(--dash, 1200);
+    stroke-dashoffset: var(--dash, 1200);
+    animation: draw 1.1s ease forwards;
+  }
+  @keyframes draw{ to{ stroke-dashoffset: 0; } }
+
+  /* ===== Modal ===== */
+  #modal{
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding: 14px;
+    z-index: 50;
+  }
+  #modalContent{
+    width: min(520px, 92vw);
+    background: white;
+    border-radius: 18px;
+    padding: 16px 16px 12px;
+    box-shadow: 0 20px 45px rgba(0,0,0,0.25);
+    text-align:left;
+    animation: pop .18s ease;
+  }
+  #modalContent h3{ margin: 0 0 8px; }
+  #modalText{ margin: 0 0 12px; white-space: pre-wrap; font-size: 16px; line-height: 1.35; }
+  .modalActions{ display:flex; justify-content:flex-end; gap:10px; }
+  @keyframes pop{ from{ transform: scale(.94); opacity: 0; } to{ transform: scale(1); opacity: 1; } }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 1500px){
+    :root{ --cell: min(84px, 6.8vw); }
+    #layout{ grid-template-columns: 76% 24%; }
+    #waitingArea{ left: calc(-1 * (132px + 10px)); width: 132px; }
+  }
+  @media (max-width: 1200px){
+    :root{ --cell: min(72px, 6.5vw); }
+    #layout{ grid-template-columns: 72% 28%; }
+    #waitingArea{ left: calc(-1 * (124px + 10px)); width: 124px; }
+  }
+  @media (max-width: 980px){
+    /* σε στενές οθόνες το κρύβουμε για να μην κόβεται */
+    #waitingArea{ display:none; }
+  }
+  @media (max-width: 900px){
+    #layout{ grid-template-columns: 1fr; }
+    :root{ --cell: min(62px, 9vw); --gap: 2px; }
+    h1{ font-size: 22px; }
+  }
+
+  /* ===== Projector / Fullscreen Mode (high contrast) ===== */
+  body.projector{
+    background: #0b1220;
+    color: #f6f7fb;
+    --cell: min(102px, 7.8vw);
+  }
+  body.projector .card{
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.45);
+  }
+  body.projector .card,
+  body.projector .card h2,
+  body.projector .playersList,
+  body.projector .playersList li,
+  body.projector .turnBanner{
+    color: #f6f7fb;
+  }
+  body.projector .dice{
+    background: rgba(15, 23, 42, 0.85);
+    border: 2px solid rgba(255,255,255,0.20);
+    color: #ffffff;
+    box-shadow: inset 0 -6px 0 rgba(255,255,255,0.06);
+    width: 76px;
+    height: 76px;
+    font-size: 30px;
+    border-radius: 18px;
+  }
+  body.projector .turnBanner{
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.18);
+    font-size: 20px;
+  }
+  body.projector .playersList li{
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.18);
+  }
+  body.projector .playersList li.active{
+    outline: 4px solid rgba(255,210,63,0.95);
+    box-shadow: 0 0 0 8px rgba(255,210,63,0.22);
+  }
+  body.projector #board{
+    background: rgba(255,255,255,0.10);
+  }
+  body.projector .cell{
+    background: linear-gradient(rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.72));
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  body.projector .cell.ladder{
+    background: linear-gradient(rgba(16, 185, 129, 0.22), rgba(15, 23, 42, 0.72));
+  }
+  body.projector .cell.snake{
+    background: linear-gradient(rgba(239, 68, 68, 0.22), rgba(15, 23, 42, 0.72));
+  }
+  body.projector .cell .num{
+    color: #ffffff;
+    opacity: 0.95;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.55), 0 0 8px rgba(0,0,0,0.35);
+    font-size: 13px;
+  }
+  body.projector .cell.goal{
+    background: radial-gradient(circle at 30% 30%, rgba(255, 239, 176, 0.95) 0%, rgba(255, 226, 138, 0.92) 45%, rgba(15,23,42,0.65) 100%);
+    border: 3px solid rgba(255, 183, 0, 0.92);
+    box-shadow: 0 0 0 8px rgba(255, 183, 0, 0.20), 0 18px 30px rgba(0,0,0,0.35);
+  }
+
+  body.projector #waitingArea{
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #f6f7fb;
+  }
+  body.projector .benchItem{
+    background: rgba(255,255,255,0.10);
+    border: 1px dashed rgba(255,255,255,0.22);
+  }
+
+  body.projector #modalContent{
+    width: min(720px, 94vw);
+    background: #ffffff;
+    color: #111827;
+  }
+  body.projector #modalTitle,
+  body.projector #modalText{ color: #111827; }
+  body.projector #modalText{ font-size: 20px; line-height: 1.4; }
+</style>
+</head>
+
+<body>
+  <div class="wrap">
+    <h1>🎲 ΦΙΔΑΚΙ με καλές (και κακές) συνήθειες</h1>
+
+    <div id="layout">
+      <div id="mainArea">
+        <div id="boardContainer">
+          <div id="waitingArea">
+            <div class="title">⏳ Αναμονή</div>
+            <div id="waitingTokens"></div>
+          </div>
+
+          <div id="board"></div>
+          <svg id="overlay" aria-hidden="true"></svg>
+        </div>
+      </div>
+
+      <div id="sidePanel">
+        <div class="card">
+          <h2>Προσθήκη παικτών (όνομα + χρώμα)</h2>
+          <div class="setupGrid">
+            <input id="nameInput" type="text" placeholder="π.χ. Ομάδα 1" maxlength="18" />
+            <input id="colorInput" type="color" value="#ff3b3b" />
+            <button class="btn secondary" id="addBtn">➕ Προσθήκη</button>
+          </div>
+
+          <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:10px;">
+            <button class="btn primary" id="startBtn">🚀 Έναρξη</button>
+            <button class="btn danger" id="resetBtn">🧹 Reset</button>
+            <button class="btn secondary" id="fsBtn">🖥️ Fullscreen</button>
+          </div>
+
+          <div style="margin-top:10px; font-size: 13px; opacity:.85;">
+            Tip τάξης: 2–6 ομάδες, 1 πιόνι ανά ομάδα.
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Παίκτες</h2>
+          <ul id="playersList" class="playersList"></ul>
+        </div>
+
+        <div class="card">
+          <h2>Γύρος & Ζάρι</h2>
+          <div class="controls">
+            <div class="dice" id="dice">—</div>
+            <button class="btn primary" id="rollBtn" disabled>Ρίξε ζάρι</button>
+          </div>
+          <div style="margin-top:10px; display:flex; justify-content:center;">
+            <div class="turnBanner" id="turnBanner">Πρόσθεσε παίκτες και πάτα Έναρξη.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal">
+    <div id="modalContent">
+      <h3 id="modalTitle">Κάρτα</h3>
+      <p id="modalText"></p>
+      <div class="modalActions">
+        <button class="btn primary" id="modalOk">OK</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/** ====== Data from the PDF (habits) ====== */
+const goodHabits = [
+  "Κοιμήθηκες 8 ώρες σταθερά",
+  "Έκανες 30’ άσκηση",
+  "Έφαγες πρωινό",
+  "Ήπιες αρκετό νερό",
+  "Διάλειμμα από οθόνες",
+  "Οργάνωσες σωστά τον χρόνο",
+  "Έφαγες φρούτα ή ξηρούς καρπούς",
+  "Διαχειρίστηκες άγχος (αναπνοές/διάλειμμα)",
+  "Έθεσες όρια στο κινητό πριν ύπνο",
+  "Κοιμήθηκες χωρίς κινητό δίπλα σου",
+  "Συνδύασες σχολείο & ξεκούραση",
+  "Έκανες κάτι δημιουργικό (μουσική, σχέδιο, άθλημα)"
+];
+
+const badHabits = [
+  "Ξενύχτησες με κινητό",
+  "Κοιμήθηκες <6 ώρες",
+  "Πολλές ώρες οθόνη χωρίς διάλειμμα",
+  "Πολύ άγχος χωρίς παύση",
+  "Κακή διατροφή (fast food, πολλά γλυκά)",
+  "Καθιστική ζωή όλη μέρα",
+  "Διάβασμα τελευταία στιγμή (burnout)",
+  "Κακή οργάνωση χρόνου",
+  "Πολλή καφεΐνη / ενεργειακά",
+  "Παρακολούθηση σειρών/ταινιών μέχρι αργά",
+  "Εθισμός στα social media",
+  "Αρνητική σκέψη / αυτοκριτική"
+];
+
+/** ====== 10 ladders + 10 snakes (shorter links) ====== */
+const ladders = {
+  5: 12,
+  11: 21,
+  17: 25,
+  22: 30,
+  28: 39,
+  33: 52,
+  40: 56,
+  53: 72,
+  68: 84,
+  80: 97
+};
+
+const snakes = {
+  16: 8,
+  24: 14,
+  32: 23,
+  44: 34,
+  50: 43,
+  57: 47,
+  65: 55,
+  79: 60,
+  82: 74,
+  95: 87
+};
+
+/** ====== DOM refs ====== */
+const boardEl = document.getElementById("board");
+const overlay = document.getElementById("overlay");
+const waitingTokensEl = document.getElementById("waitingTokens");
+const playersListEl = document.getElementById("playersList");
+
+const nameInput = document.getElementById("nameInput");
+const colorInput = document.getElementById("colorInput");
+const addBtn = document.getElementById("addBtn");
+const startBtn = document.getElementById("startBtn");
+const resetBtn = document.getElementById("resetBtn");
+const rollBtn = document.getElementById("rollBtn");
+
+const diceEl = document.getElementById("dice");
+const turnBanner = document.getElementById("turnBanner");
+
+const modal = document.getElementById("modal");
+const modalTitle = document.getElementById("modalTitle");
+const modalText = document.getElementById("modalText");
+const modalOk = document.getElementById("modalOk");
+modalOk.addEventListener("click", () => modal.style.display = "none");
+
+/** ====== Helpers ====== */
+function randFrom(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+function showCard(kind, text){
+  modalTitle.textContent = kind;
+  modalText.textContent = text;
+  modal.style.display = "flex";
+}
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* DOM-measured sizes (works with CSS min()/vw) */
+function cellSize(){
+  const first = document.querySelector(".cell");
+  return first ? first.getBoundingClientRect().width : 64;
+}
+function gapSize(){
+  const cs = getComputedStyle(boardEl);
+  return parseFloat(cs.gap || cs.columnGap || "3") || 3;
+}
+
+/** ====== Build board ====== */
+const TOTAL = 99;
+const COLS = 9;
+const ROWS = 11;
+
+for (let n = TOTAL; n >= 1; n--){
+  const cell = document.createElement("div");
+  cell.className = "cell";
+  cell.id = `cell-${n}`;
+
+  if (ladders[n]) cell.classList.add("ladder");
+  if (snakes[n]) cell.classList.add("snake");
+  if (n === 99) cell.classList.add("goal"); // στόχος
+
+  const num = document.createElement("div");
+  num.className = "num";
+  num.textContent = n;
+
+  const tokens = document.createElement("div");
+  tokens.className = "tokens";
+
+  cell.appendChild(num);
+  cell.appendChild(tokens);
+  boardEl.appendChild(cell);
+}
+
+/** ====== Coordinate mapping (cell center) ====== */
+function cellCenter(cellNumber){
+  const idx = TOTAL - cellNumber;
+  const row = Math.floor(idx / COLS);
+  const col = idx % COLS;
+
+  const s = cellSize();
+  const g = gapSize();
+
+  const x = col * (s + g) + s/2;
+  const y = row * (s + g) + s/2;
+  return {x,y};
+}
+
+/** ====== Overlay sizing ====== */
+function syncOverlaySize(){
+  const g = gapSize();
+  const rect = boardEl.getBoundingClientRect();
+
+  const w = Math.max(0, rect.width - 2*g);
+  const h = Math.max(0, rect.height - 2*g);
+
+  overlay.setAttribute("width", w);
+  overlay.setAttribute("height", h);
+  overlay.setAttribute("viewBox", `0 0 ${w} ${h}`);
+}
+
+/** ====== SVG primitives ====== */
+function svgLine(x1,y1,x2,y2, cls){
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  line.setAttribute("x1", x1); line.setAttribute("y1", y1);
+  line.setAttribute("x2", x2); line.setAttribute("y2", y2);
+  line.setAttribute("class", cls);
+  const dash = Math.hypot(x2-x1, y2-y1);
+  line.style.setProperty("--dash", String(dash));
+  return line;
+}
+function svgPath(d, cls){
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", d);
+  p.setAttribute("class", cls);
+  requestAnimationFrame(() => {
+    try{
+      const L = p.getTotalLength();
+      p.style.setProperty("--dash", String(Math.max(300, L)));
+    }catch{}
+  });
+  return p;
+}
+
+/** ====== Ladder ====== */
+function drawLadder(start, end){
+  const s = cellCenter(start);
+  const e = cellCenter(end);
+
+  const dx = e.x - s.x, dy = e.y - s.y;
+  const len = Math.hypot(dx,dy) || 1;
+  const ux = dx/len, uy = dy/len;
+  const px = -uy, py = ux;
+
+  const railOffset = 10;
+  const rungCount = clamp(Math.floor(len / 34), 4, 10);
+
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+
+  const shadow1 = svgLine(s.x + px*railOffset, s.y + py*railOffset, e.x + px*railOffset, e.y + py*railOffset, "ladder-shadow draw");
+  const shadow2 = svgLine(s.x - px*railOffset, s.y - py*railOffset, e.x - px*railOffset, e.y - py*railOffset, "ladder-shadow draw");
+  const rail1   = svgLine(s.x + px*railOffset, s.y + py*railOffset, e.x + px*railOffset, e.y + py*railOffset, "ladder-rail draw");
+  const rail2   = svgLine(s.x - px*railOffset, s.y - py*railOffset, e.x - px*railOffset, e.y - py*railOffset, "ladder-rail draw");
+
+  g.appendChild(shadow1); g.appendChild(shadow2);
+  g.appendChild(rail1);   g.appendChild(rail2);
+
+  for (let i=1; i<=rungCount; i++){
+    const t = i/(rungCount+1);
+    const cx = s.x + ux*len*t;
+    const cy = s.y + uy*len*t;
+    const x1 = cx + px*(railOffset-1);
+    const y1 = cy + py*(railOffset-1);
+    const x2 = cx - px*(railOffset-1);
+    const y2 = cy - py*(railOffset-1);
+    g.appendChild(svgLine(x1,y1,x2,y2, "ladder-rung draw"));
+  }
+
+  overlay.appendChild(g);
+}
+
+/** ====== Snake ====== */
+function drawSnake(start, end){
+  const s = cellCenter(start);
+  const e = cellCenter(end);
+
+  const mx = (s.x + e.x)/2;
+  const my = (s.y + e.y)/2;
+
+  const dx = e.x - s.x, dy = e.y - s.y;
+  const len = Math.hypot(dx,dy) || 1;
+  const px = -dy/len, py = dx/len;
+  const wiggle = clamp(len * 0.18, 18, 55);
+
+  const c1x = mx + px*wiggle;
+  const c1y = my + py*wiggle;
+  const c2x = mx - px*wiggle;
+  const c2y = my - py*wiggle;
+
+  const d = `M ${s.x} ${s.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${e.x} ${e.y}`;
+
+  const body = svgPath(d, "snake-body draw");
+  const belly = svgPath(d, "snake-belly draw");
+
+  const head = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  head.setAttribute("cx", e.x);
+  head.setAttribute("cy", e.y);
+  head.setAttribute("r", 12);
+  head.setAttribute("class", "snake-head");
+
+  const eye1 = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  eye1.setAttribute("cx", e.x - 4);
+  eye1.setAttribute("cy", e.y - 3);
+  eye1.setAttribute("r", 2.2);
+  eye1.setAttribute("class", "snake-eye");
+
+  const eye2 = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  eye2.setAttribute("cx", e.x + 4);
+  eye2.setAttribute("cy", e.y - 3);
+  eye2.setAttribute("r", 2.2);
+  eye2.setAttribute("class", "snake-eye");
+
+  const tongue = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  tongue.setAttribute("d", `M ${e.x} ${e.y+8} L ${e.x} ${e.y+16} M ${e.x} ${e.y+16} L ${e.x-4} ${e.y+20} M ${e.x} ${e.y+16} L ${e.x+4} ${e.y+20}`);
+  tongue.setAttribute("class", "snake-tongue");
+
+  overlay.appendChild(body);
+  overlay.appendChild(belly);
+  overlay.appendChild(tongue);
+  overlay.appendChild(head);
+  overlay.appendChild(eye1);
+  overlay.appendChild(eye2);
+}
+
+/** ====== Draw all decorations ====== */
+function clearOverlay(){ while (overlay.firstChild) overlay.removeChild(overlay.firstChild); }
+function drawDecorations(){
+  clearOverlay();
+  Object.entries(ladders).forEach(([a,b]) => drawLadder(+a, +b));
+  Object.entries(snakes).forEach(([a,b]) => drawSnake(+a, +b));
+}
+
+/** ====== Robust relayout ====== */
+let relayoutScheduled = false;
+async function relayout(){
+  if (relayoutScheduled) return;
+  relayoutScheduled = true;
+
+  await new Promise(r => requestAnimationFrame(r));
+  await new Promise(r => requestAnimationFrame(r));
+
+  syncOverlaySize();
+  drawDecorations();
+
+  relayoutScheduled = false;
+}
+const ro = new ResizeObserver(() => relayout());
+ro.observe(boardEl);
+window.addEventListener("resize", () => relayout());
+
+/** ====== Players ======
+    pos: 0  => εκτός ταμπλό (στον χώρο αναμονής)
+*/
+let players = []; // {name,color,pos}
+let current = 0;
+let started = false;
+let moving = false;
+
+function renderPlayersList(){
+  playersListEl.innerHTML = "";
+  players.forEach((p, idx) => {
+    const li = document.createElement("li");
+    if (started && idx === current) li.classList.add("active");
+
+    const left = document.createElement("div");
+    left.className = "pLeft";
+
+    const sw = document.createElement("div");
+    sw.className = "swatch";
+    sw.style.background = p.color;
+
+    const nm = document.createElement("div");
+    const posLabel = (p.pos === 0) ? "Αναμονή" : String(p.pos);
+    nm.innerHTML = `<div class="pName">${escapeHtml(p.name)}</div><div class="pPos">Θέση: ${posLabel}</div>`;
+
+    left.appendChild(sw);
+    left.appendChild(nm);
+
+    const del = document.createElement("button");
+    del.className = "btn danger";
+    del.style.padding = "8px 10px";
+    del.style.fontSize = "12px";
+    del.textContent = "🗑️";
+    del.disabled = started;
+    del.title = started ? "Δεν διαγράφονται παίκτες μετά την έναρξη" : "Διαγραφή παίκτη";
+    del.addEventListener("click", () => {
+      players.splice(idx,1);
+      renderPlayersList();
+      syncUIState();
+      drawTokens();
+    });
+
+    li.appendChild(left);
+    li.appendChild(del);
+    playersListEl.appendChild(li);
+  });
+}
+
+function syncUIState(){
+  startBtn.disabled = players.length < 2 || started;
+  rollBtn.disabled = !started || moving;
+  addBtn.disabled = started;
+  nameInput.disabled = started;
+  colorInput.disabled = started;
+
+  if (!started){
+    turnBanner.textContent = players.length < 2
+      ? "Πρόσθεσε τουλάχιστον 2 παίκτες."
+      : "Έτοιμο! Πάτα Έναρξη παιχνιδιού.";
+  }
+}
+
+function clearTokens(){
+  for (let n=1; n<=TOTAL; n++){
+    const tokens = document.querySelector(`#cell-${n} .tokens`);
+    tokens.innerHTML = "";
+  }
+}
+
+function drawWaitingArea(){
+  waitingTokensEl.innerHTML = "";
+  const waiting = players.filter(p => p.pos === 0);
+
+  if (waiting.length === 0){
+    const empty = document.createElement("div");
+    empty.style.opacity = ".7";
+    empty.style.fontSize = "12px";
+    empty.textContent = "Κανείς δεν περιμένει 🙂";
+    waitingTokensEl.appendChild(empty);
+    return;
+  }
+
+  waiting.forEach(p => {
+    const item = document.createElement("div");
+    item.className = "benchItem";
+
+    const dot = document.createElement("div");
+    dot.className = "benchDot";
+    dot.style.background = p.color;
+
+    const txt = document.createElement("div");
+    txt.innerHTML = `<div class="benchName">${escapeHtml(p.name)}</div><div class="benchNote">μπαίνει στο 1ο ζάρι</div>`;
+
+    item.appendChild(dot);
+    item.appendChild(txt);
+    waitingTokensEl.appendChild(item);
+  });
+}
+
+function drawTokens(){
+  clearTokens();
+
+  // board tokens
+  players.forEach(p => {
+    if (p.pos <= 0) return; // waiting
+    const tokens = document.querySelector(`#cell-${p.pos} .tokens`);
+    const t = document.createElement("div");
+    t.className = "token";
+    t.style.background = p.color;
+    tokens.appendChild(t);
+  });
+
+  // waiting tokens
+  drawWaitingArea();
+}
+
+/** ====== Add / Start / Reset ====== */
+addBtn.addEventListener("click", () => {
+  const name = (nameInput.value || "").trim();
+  if (!name){
+    showCard("⚠️ Όνομα", "Γράψε όνομα παίκτη (π.χ. “Ομάδα 1”).");
+    return;
+  }
+  if (players.length >= 12){
+    showCard("⚠️ Όριο", "Μέγιστο 12 παίκτες (για τάξη προτείνεται 2–6 ομάδες).");
+    return;
+  }
+  if (players.some(p => p.name.toLowerCase() === name.toLowerCase())){
+    showCard("⚠️ Διπλό όνομα", "Υπάρχει ήδη παίκτης με αυτό το όνομα. Δώσε άλλο.");
+    return;
+  }
+
+  const color = colorInput.value;
+  players.push({ name, color, pos: 0 }); // <- στο χώρο αναμονής
+  nameInput.value = "";
+  renderPlayersList();
+  drawTokens();
+  syncUIState();
+});
+
+startBtn.addEventListener("click", async () => {
+  started = true;
+  current = 0;
+  diceEl.textContent = "—";
+
+  // όλοι στην αναμονή στην αρχή
+  players.forEach(p => p.pos = 0);
+
+  renderPlayersList();
+  drawTokens();
+  syncUIState();
+  updateTurnBanner();
+  rollBtn.disabled = false;
+
+  await relayout();
+});
+
+resetBtn.addEventListener("click", async () => {
+  started = false;
+  moving = false;
+  current = 0;
+  diceEl.textContent = "—";
+
+  // reset: όλοι στην αναμονή
+  players.forEach(p => p.pos = 0);
+
+  renderPlayersList();
+  drawTokens();
+  syncUIState();
+  rollBtn.disabled = true;
+
+  await relayout();
+});
+
+function updateTurnBanner(){
+  if (!started) return;
+  const p = players[current];
+  turnBanner.textContent = `🎯 Σειρά: ${p.name}`;
+}
+
+/** ====== Movement ====== */
+async function moveSteps(playerIndex, steps){
+  const p = players[playerIndex];
+  const target = p.pos + steps;
+
+  if (target > TOTAL) return false;
+
+  moving = true;
+  syncUIState();
+
+  const dir = steps >= 0 ? 1 : -1;
+  const count = Math.abs(steps);
+
+  for (let i=0; i<count; i++){
+    p.pos += dir;
+    drawTokens();
+    renderPlayersList();
+    await sleep(170);
+  }
+
+  moving = false;
+  syncUIState();
+  return true;
+}
+
+async function jumpTo(playerIndex, target){
+  const p = players[playerIndex];
+  const diff = target - p.pos;
+  if (diff === 0) return;
+
+  moving = true;
+  syncUIState();
+
+  const dir = diff > 0 ? 1 : -1;
+  for (let i=0; i<Math.abs(diff); i++){
+    p.pos += dir;
+    drawTokens();
+    renderPlayersList();
+    await sleep(85);
+  }
+
+  moving = false;
+  syncUIState();
+}
+
+/** ====== Dice + turn logic ====== */
+rollBtn.addEventListener("click", async () => {
+  if (!started || moving) return;
+
+  const roll = Math.floor(Math.random()*6)+1;
+  diceEl.classList.add("rolling");
+  diceEl.textContent = roll;
+  setTimeout(()=>diceEl.classList.remove("rolling"), 560);
+
+  const pi = current;
+  const p = players[pi];
+
+  // Αν είναι στην αναμονή (pos=0), μπαίνει απευθείας στο roll (π.χ. 4)
+  if (p.pos === 0){
+    moving = true;
+    syncUIState();
+    p.pos = roll;           // άμεση είσοδος
+    drawTokens();
+    renderPlayersList();
+    await sleep(220);
+    moving = false;
+    syncUIState();
+  } else {
+    const ok = await moveSteps(pi, roll);
+    if (!ok){
+      showCard("ℹ️ Υπέρβαση", "Δεν μπορείς να περάσεις το 99. Η σειρά αλλάζει.");
+      nextTurn();
+      return;
+    }
+  }
+
+  // Ladder or snake check
+  if (ladders[p.pos]){
+    const habit = randFrom(goodHabits);
+    showCard("🟢 ΣΚΑΛΑ — Καλή συνήθεια", `${habit}\n\nΠες με 1 πρόταση πώς μπορείς να το κάνεις σήμερα.`);
+    await jumpTo(pi, ladders[p.pos]);
+  } else if (snakes[p.pos]){
+    const habit = randFrom(badHabits);
+    showCard("🔴 ΦΙΔΙ — Κακή συνήθεια", `${habit}\n\nΤι θα έκανες διαφορετικά την επόμενη φορά;`);
+    await jumpTo(pi, snakes[p.pos]);
+  }
+
+  if (p.pos === 99){
+    showCard("🏆 Τέλος!", `Μπράβο! Νίκησε ο/η: ${p.name}`);
+    rollBtn.disabled = true;
+    turnBanner.textContent = "Το παιχνίδι τελείωσε! Πάτα Reset για νέο γύρο.";
+    return;
+  }
+
+  nextTurn();
+});
+
+function nextTurn(){
+  current = (current + 1) % players.length;
+  renderPlayersList();
+  updateTurnBanner();
+}
+
+/** ===== Fullscreen / Projector mode ===== */
+const fsBtn = document.getElementById("fsBtn");
+function isFullscreen(){ return !!document.fullscreenElement; }
+
+async function enterFullscreen(){
+  const el = document.documentElement;
+  if (el.requestFullscreen) await el.requestFullscreen();
+  document.body.classList.add("projector");
+  await relayout();
+}
+
+async function exitFullscreen(){
+  if (document.exitFullscreen && isFullscreen()) await document.exitFullscreen();
+  document.body.classList.remove("projector");
+  await relayout();
+}
+
+async function toggleFullscreen(){
+  try{
+    if (!isFullscreen()) await enterFullscreen();
+    else await exitFullscreen();
+  } catch {
+    showCard("⚠️ Fullscreen", "Ο browser μπλόκαρε το fullscreen. Δοκίμασε ξανά με κλικ στο κουμπί.");
+  }
+}
+fsBtn.addEventListener("click", toggleFullscreen);
+
+document.addEventListener("fullscreenchange", async () => {
+  if (!isFullscreen()) document.body.classList.remove("projector");
+  await relayout();
+});
+
+// Keyboard shortcut: F
+document.addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() === "f") toggleFullscreen();
+});
+
+/** ===== Init ===== */
+renderPlayersList();
+drawTokens();
+syncUIState();
+relayout();
+</script>
+</body>
+</html>
